@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+    "fmt"
 )
 
 type contextKey string
@@ -23,6 +24,8 @@ func NewMiddleware(tokenManager TokenManager) *Middleware {
 
 func (m *Middleware) Authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        fmt.Println(r.URL.Path)
+        
 		header := r.Header.Get("Authorization")
 		parts := strings.Fields(header)
 

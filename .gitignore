@@ -19,6 +19,7 @@ coverage.*
 profile.cov
 
 # Dependency directories (remove the comment below to include it)
+web/node_modules/
 # vendor/
 
 # Go workspace file

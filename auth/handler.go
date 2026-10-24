@@ -36,11 +36,13 @@ type credentialsRequest struct {
 
 type refreshResponse struct {
 	AccessToken string `json:"access_token"`
+	ExpiresAt   int64  `json:"expires_at"`
 }
 
 type authResponse struct {
 	User        authUserResponse `json:"user"`
 	AccessToken string           `json:"access_token"`
+	ExpiresAt   int64            `json:"expires_at"`
 }
 
 type authUserResponse struct {
@@ -56,21 +58,21 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, accessToken, refreshToken, err :=
-		h.service.Register(request.Login, request.Password)
+	result, err := h.service.Register(request.Login, request.Password)
 	if err != nil {
 		h.handleError(w, err)
 		return
 	}
 
-	h.setRefreshCookie(w, refreshToken)
+	h.setRefreshCookie(w, result.RefreshToken)
 
 	writeAuthJSON(w, http.StatusCreated, authResponse{
 		User: authUserResponse{
-			ID:    user.ID,
-			Login: user.Login,
+			ID:    result.User.ID,
+			Login: result.User.Login,
 		},
-		AccessToken: accessToken,
+		AccessToken: result.AccessToken,
+		ExpiresAt:   result.ExpiresAt.UnixMilli(),
 	})
 }
 
@@ -82,21 +84,21 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, accessToken, refreshToken, err :=
-		h.service.Login(request.Login, request.Password)
+	result, err := h.service.Login(request.Login, request.Password)
 	if err != nil {
 		h.handleError(w, err)
 		return
 	}
 
-	h.setRefreshCookie(w, refreshToken)
+	h.setRefreshCookie(w, result.RefreshToken)
 
 	writeAuthJSON(w, http.StatusOK, authResponse{
 		User: authUserResponse{
-			ID:    user.ID,
-			Login: user.Login,
+			ID:    result.User.ID,
+			Login: result.User.Login,
 		},
-		AccessToken: accessToken,
+		AccessToken: result.AccessToken,
+		ExpiresAt:   result.ExpiresAt.UnixMilli(),
 	})
 }
 
@@ -107,17 +109,18 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	accessToken, refreshToken, err := h.service.Refresh(cookie.Value)
+	result, err := h.service.Refresh(cookie.Value)
 	if err != nil {
 		h.clearRefreshCookie(w)
 		h.handleError(w, err)
 		return
 	}
 
-	h.setRefreshCookie(w, refreshToken)
+	h.setRefreshCookie(w, result.RefreshToken)
 
 	writeAuthJSON(w, http.StatusOK, refreshResponse{
-		AccessToken: accessToken,
+		AccessToken: result.AccessToken,
+		ExpiresAt:   result.ExpiresAt.UnixMilli(),
 	})
 }
 

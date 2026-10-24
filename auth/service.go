@@ -16,10 +16,23 @@ var (
 	ErrInvalidRequest     = errors.New("invalid request")
 )
 
+type AuthResult struct {
+	User         users.User
+	AccessToken  string
+	ExpiresAt    time.Time
+	RefreshToken string
+}
+
+type RefreshResult struct {
+	AccessToken  string
+	ExpiresAt    time.Time
+	RefreshToken string
+}
+
 type Service interface {
-	Register(login, password string) (users.User, string, string, error)
-	Login(login, password string) (users.User, string, string, error)
-	Refresh(refreshToken string) (string, string, error)
+	Register(login, password string) (AuthResult, error)
+	Login(login, password string) (AuthResult, error)
+	Refresh(refreshToken string) (RefreshResult, error)
 	Logout(refreshToken string) error
 }
 
@@ -49,66 +62,77 @@ func NewService(
 
 func (s *service) Register(
 	login, password string,
-) (users.User, string, string, error) {
+) (AuthResult, error) {
 	login = strings.TrimSpace(login)
 
 	if login == "" || password == "" {
-		return users.User{}, "", "", ErrInvalidRequest
+		return AuthResult{}, ErrInvalidRequest
 	}
 
 	passwordHash, err := s.passwordHasher.Hash(password)
 	if err != nil {
-		return users.User{}, "", "", err
+		return AuthResult{}, err
 	}
 
 	user, err := s.users.Create(login, passwordHash)
 	if err != nil {
-		return users.User{}, "", "", err
+		return AuthResult{}, err
 	}
 
-	accessToken, refreshToken, err := s.issueTokens(user.ID)
+	accessToken, expiresAt, refreshToken, err := s.issueTokens(user.ID)
 	if err != nil {
-		return users.User{}, "", "", err
+		return AuthResult{}, err
 	}
 
-	return user, accessToken, refreshToken, nil
+	return AuthResult{
+		User:         user,
+		AccessToken:  accessToken,
+		ExpiresAt:    expiresAt,
+		RefreshToken: refreshToken,
+	}, nil
 }
 
 func (s *service) Login(
 	login, password string,
-) (users.User, string, string, error) {
+) (AuthResult, error) {
 	login = strings.TrimSpace(login)
 
 	if login == "" || password == "" {
-		return users.User{}, "", "", ErrInvalidCredentials
+		return AuthResult{}, ErrInvalidCredentials
 	}
 
 	credentials, err := s.users.GetByLogin(login)
 	if err != nil {
-		// Не раскрываем, существует ли пользователь с таким логином.
-		return users.User{}, "", "", ErrInvalidCredentials
+		return AuthResult{}, ErrInvalidCredentials
 	}
 
 	if err = s.passwordHasher.Compare(
 		password,
 		credentials.PasswordHash,
 	); err != nil {
-		return users.User{}, "", "", ErrInvalidCredentials
+		return AuthResult{}, ErrInvalidCredentials
 	}
 
-	accessToken, refreshToken, err := s.issueTokens(credentials.User.ID)
+	accessToken, expiresAt, refreshToken, err := s.issueTokens(
+		credentials.User.ID,
+	)
 	if err != nil {
-		return users.User{}, "", "", err
+		return AuthResult{}, err
 	}
 
-	return credentials.User, accessToken, refreshToken, nil
+	return AuthResult{
+		User:         credentials.User,
+		AccessToken:  accessToken,
+		ExpiresAt:    expiresAt,
+		RefreshToken: refreshToken,
+	}, nil
 }
 
 func (s *service) Refresh(
 	refreshToken string,
-) (string, string, error) {
+) (RefreshResult, error) {
 	if refreshToken == "" {
-		return "", "", ErrRefreshTokenInvalid
+		return RefreshResult{}, ErrRefreshTokenInvalid
 	}
 
 	userID, err := s.refreshRepository.Consume(
@@ -116,20 +140,23 @@ func (s *service) Refresh(
 		time.Now(),
 	)
 	if err != nil {
-		return "", "", ErrRefreshTokenInvalid
+		return RefreshResult{}, ErrRefreshTokenInvalid
 	}
 
-	// Не выдаём новые токены удалённому пользователю.
 	if _, err = s.users.Get(userID); err != nil {
-		return "", "", ErrRefreshTokenInvalid
+		return RefreshResult{}, ErrRefreshTokenInvalid
 	}
 
-	accessToken, newRefreshToken, err := s.issueTokens(userID)
+	accessToken, expiresAt, newRefreshToken, err := s.issueTokens(userID)
 	if err != nil {
-		return "", "", err
+		return RefreshResult{}, err
 	}
 
-	return accessToken, newRefreshToken, nil
+	return RefreshResult{
+		AccessToken:  accessToken,
+		ExpiresAt:    expiresAt,
+		RefreshToken: newRefreshToken,
+	}, nil
 }
 
 func (s *service) Logout(refreshToken string) error {
@@ -148,15 +175,17 @@ func (s *service) Logout(refreshToken string) error {
 	return nil
 }
 
-func (s *service) issueTokens(userID int) (string, string, error) {
-	accessToken, err := s.tokenManager.CreateAccessToken(userID)
+func (s *service) issueTokens(
+	userID int,
+) (string, time.Time, string, error) {
+	accessToken, expiresAt, err := s.tokenManager.CreateAccessToken(userID)
 	if err != nil {
-		return "", "", err
+		return "", time.Time{}, "", err
 	}
 
 	refreshToken, err := generateRefreshToken()
 	if err != nil {
-		return "", "", err
+		return "", time.Time{}, "", err
 	}
 
 	err = s.refreshRepository.Create(refreshRecord{
@@ -165,10 +194,10 @@ func (s *service) issueTokens(userID int) (string, string, error) {
 		ExpiresAt: time.Now().Add(s.refreshTTL),
 	})
 	if err != nil {
-		return "", "", err
+		return "", time.Time{}, "", err
 	}
 
-	return accessToken, refreshToken, nil
+	return accessToken, expiresAt, refreshToken, nil
 }
 
 func generateRefreshToken() (string, error) {

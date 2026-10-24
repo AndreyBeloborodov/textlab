@@ -112,6 +112,9 @@ func main() {
     mux.Handle("POST /api/models/{id}/train",
         authMiddleware.Authenticate(http.HandlerFunc(trainingHandler.Start)),
     )
+    mux.Handle("POST /api/models/{id}/train/file",
+        authMiddleware.Authenticate(http.HandlerFunc(trainingHandler.StartFromFile)),
+    )
     mux.Handle("GET /api/trainings/{id}",
         authMiddleware.Authenticate(http.HandlerFunc(trainingHandler.GetStatus)),
     )

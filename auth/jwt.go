@@ -18,7 +18,7 @@ var (
 )
 
 type TokenManager interface {
-	CreateAccessToken(userID int) (string, error)
+	CreateAccessToken(userID int) (string, time.Time, error)
 	ParseAccessToken(token string) (int, error)
 }
 
@@ -49,28 +49,29 @@ func NewJWTManager(secret string, ttl time.Duration) (*JWTManager, error) {
 	}, nil
 }
 
-func (m *JWTManager) CreateAccessToken(userID int) (string, error) {
+func (m *JWTManager) CreateAccessToken(userID int) (string, time.Time, error) {
 	if userID <= 0 {
-		return "", ErrInvalidToken
+		return "", time.Time{}, ErrInvalidToken
 	}
 
 	now := time.Now()
+	expiresAt := time.Unix(now.Add(m.ttl).Unix(), 0)
 
 	header, err := json.Marshal(jwtHeader{
 		Algorithm: "HS256",
 		Type:      "JWT",
 	})
 	if err != nil {
-		return "", err
+		return "", time.Time{}, err
 	}
 
 	claims, err := json.Marshal(jwtClaims{
 		Subject: strconv.Itoa(userID),
-		Expires: now.Add(m.ttl).Unix(),
+		Expires: expiresAt.Unix(),
 		Issued:  now.Unix(),
 	})
 	if err != nil {
-		return "", err
+		return "", time.Time{}, err
 	}
 
 	encodedHeader := base64.RawURLEncoding.EncodeToString(header)
@@ -79,7 +80,7 @@ func (m *JWTManager) CreateAccessToken(userID int) (string, error) {
 	unsigned := encodedHeader + "." + encodedClaims
 	signature := m.sign(unsigned)
 
-	return unsigned + "." + signature, nil
+	return unsigned + "." + signature, expiresAt, nil
 }
 
 func (m *JWTManager) ParseAccessToken(token string) (int, error) {

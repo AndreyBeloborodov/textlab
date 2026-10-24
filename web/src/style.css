@@ -1,0 +1,699 @@
+:root {
+    font-family: Arial, Helvetica, sans-serif;
+    color: #000;
+    background: #fff;
+
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    min-width: 320px;
+    min-height: 100vh;
+    margin: 0;
+}
+
+button,
+input {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:disabled,
+input:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.page {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    padding: 32px 16px;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 400px;
+
+    padding: 32px;
+
+    border: 1px solid #808080;
+    background: #fff;
+}
+
+.header {
+    margin-bottom: 32px;
+    text-align: center;
+}
+
+.logo {
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -1.5px;
+}
+
+.subtitle {
+    margin: 10px 0 0;
+
+    color: #808080;
+    font-size: 14px;
+}
+
+.tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+
+    margin-bottom: 28px;
+    border-bottom: 1px solid #808080;
+}
+
+.tab {
+    padding: 12px 8px;
+
+    border: 0;
+    border-bottom: 2px solid transparent;
+
+    background: #fff;
+    color: #808080;
+
+    font-size: 14px;
+}
+
+.tab.active {
+    border-bottom-color: #000;
+    color: #000;
+    font-weight: 700;
+}
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.field label {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.field input {
+    width: 100%;
+    min-height: 44px;
+
+    padding: 12px;
+
+    border: 1px solid #808080;
+    border-radius: 0;
+
+    background: #fff;
+    color: #000;
+
+    outline: none;
+}
+
+.field input::placeholder {
+    color: #808080;
+}
+
+.field input:focus {
+    border-color: #000;
+    outline: 1px solid #000;
+}
+
+.submit-button {
+    width: 100%;
+    min-height: 46px;
+
+    padding: 12px 16px;
+
+    border: 1px solid #000;
+    border-radius: 0;
+
+    background: #000;
+    color: #fff;
+
+    font-weight: 700;
+
+    transition: background 0.15s;
+}
+
+.submit-button:hover:not(:disabled) {
+    background: #808080;
+}
+
+.error {
+    margin: 0;
+
+    color: #000;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.footer {
+    margin: 24px 0 0;
+
+    color: #808080;
+    font-size: 13px;
+    line-height: 1.6;
+    text-align: center;
+}
+
+.text-button {
+    padding: 0;
+
+    border: 0;
+
+    background: #fff;
+    color: #000;
+
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.text-button:hover {
+    color: #808080;
+}
+
+.success {
+    text-align: center;
+}
+
+.success h1 {
+    margin: 0 0 16px;
+    font-size: 24px;
+}
+
+.success p {
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.success-note {
+    margin: 20px 0 28px;
+    color: #808080;
+}
+
+.copyright {
+    margin: 24px 0 0;
+
+    color: #808080;
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+
+@media (max-width: 480px) {
+    .auth-card {
+        padding: 24px;
+    }
+}
+
+/* Личный кабинет */
+
+.cabinet-card {
+    width: 100%;
+    max-width: 820px;
+
+    border: 1px solid #808080;
+    background: #fff;
+}
+
+.cabinet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+
+    padding: 24px 32px;
+    border-bottom: 1px solid #808080;
+}
+
+.cabinet-header .logo {
+    font-size: 28px;
+}
+
+.cabinet-header .subtitle {
+    margin-top: 4px;
+}
+
+.user-info {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.user-login {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.logout-button,
+.secondary-button,
+.delete-button {
+    padding: 10px 14px;
+
+    border: 1px solid #808080;
+    border-radius: 0;
+
+    background: #fff;
+    color: #000;
+
+    font-size: 13px;
+}
+
+.logout-button:hover:not(:disabled),
+.secondary-button:hover,
+.delete-button:hover:not(:disabled) {
+    background: #eee;
+}
+
+.cabinet-content {
+    padding: 32px;
+}
+
+.section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+
+    margin-bottom: 28px;
+}
+
+.section-heading h1 {
+    margin: 0;
+    font-size: 26px;
+}
+
+.section-description {
+    margin: 10px 0 0;
+
+    color: #808080;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.model-count {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 36px;
+    height: 36px;
+
+    border: 1px solid #808080;
+
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.create-model-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 12px;
+
+    padding-bottom: 28px;
+    border-bottom: 1px solid #808080;
+}
+
+.create-button {
+    width: auto;
+    min-width: 160px;
+}
+
+.models-section {
+    padding-top: 24px;
+}
+
+.model-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.model-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+
+    padding: 20px;
+
+    border: 1px solid #808080;
+}
+
+.model-info {
+    min-width: 0;
+}
+
+.model-info h2 {
+    overflow-wrap: anywhere;
+
+    margin: 0;
+    font-size: 16px;
+}
+
+.model-id {
+    margin: 8px 0 0;
+
+    color: #808080;
+    font-size: 12px;
+}
+
+.delete-button {
+    flex-shrink: 0;
+}
+
+.delete-button:disabled,
+.logout-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.state-message,
+.empty-state {
+    padding: 32px 16px;
+
+    border: 1px solid #808080;
+
+    text-align: center;
+}
+
+.state-message {
+    color: #808080;
+    font-size: 14px;
+}
+
+.empty-state h2 {
+    margin: 0 0 12px;
+    font-size: 18px;
+}
+
+.empty-state p {
+    margin: 0;
+
+    color: #808080;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+    .cabinet-header {
+        align-items: flex-start;
+        flex-direction: column;
+
+        padding: 24px;
+    }
+
+    .user-info {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .cabinet-content {
+        padding: 24px;
+    }
+
+    .section-heading h1 {
+        font-size: 22px;
+    }
+
+    .create-model-form {
+        grid-template-columns: 1fr;
+    }
+
+    .create-button {
+        width: 100%;
+    }
+
+    .model-card {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .delete-button {
+        width: 100%;
+    }
+}
+
+/* Страница модели */
+
+.model-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.back-button {
+    margin-bottom: 24px;
+}
+
+.model-page-heading {
+    margin-bottom: 32px;
+}
+
+.workspace-section {
+    margin-top: 32px;
+    padding-top: 28px;
+    border-top: 1px solid #d0d0d0;
+}
+
+.workspace-section h2 {
+    margin: 0 0 8px;
+    font-size: 20px;
+}
+
+.workspace-form {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    margin-top: 20px;
+}
+
+.text-area {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 180px;
+    padding: 14px;
+    border: 1px solid #bdbdbd;
+    border-radius: 6px;
+    background: #fff;
+    color: #111;
+    font: inherit;
+    line-height: 1.5;
+    resize: vertical;
+}
+
+.text-area:focus,
+.prediction-input-area:focus {
+    outline: 2px solid #555;
+    outline-offset: 2px;
+}
+
+.result-panel {
+    margin-top: 20px;
+    padding: 16px;
+    border: 1px solid #bdbdbd;
+    border-radius: 6px;
+}
+
+.result-panel h3 {
+    margin: 0 0 8px;
+}
+
+.result-panel p {
+    margin: 0 0 12px;
+}
+
+.result-json {
+    overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+}
+
+.prediction-editor {
+    position: relative;
+    margin-top: 20px;
+    overflow: hidden;
+    border: 1px solid #bdbdbd;
+    border-radius: 6px;
+    background: #fff;
+}
+
+.prediction-overlay,
+.prediction-input-area {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 180px;
+    margin: 0;
+    padding: 14px;
+    border: 0;
+    font: inherit;
+    font-size: 16px;
+    line-height: 1.5;
+    letter-spacing: normal;
+    tab-size: 4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+
+.prediction-overlay {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    color: #111;
+    pointer-events: none;
+}
+
+.prediction-input {
+    color: #111;
+}
+
+.prediction-suggestion {
+    color: #999;
+}
+
+.prediction-input-area {
+    position: relative;
+    display: block;
+    resize: vertical;
+    overflow: auto;
+    background: transparent;
+    color: transparent;
+    caret-color: #111;
+}
+
+.prediction-input-area::placeholder {
+    color: #999;
+    opacity: 1;
+}
+
+.prediction-input-area::selection {
+    background: #c8c8c8;
+}
+
+.prediction-hint {
+    margin-top: 10px;
+    color: #777;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+@media (max-width: 520px) {
+    .model-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .model-actions button {
+        width: 100%;
+    }
+
+    .prediction-overlay,
+    .prediction-input-area {
+        padding: 12px;
+        font-size: 15px;
+    }
+}
+
+/* Обучение из файла */
+
+.file-training {
+    margin-bottom: 28px;
+}
+
+.file-training h3 {
+    margin: 0 0 8px;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.file-controls {
+    margin: 16px 0;
+}
+
+.file-input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1px solid #d4d4d4;
+    border-radius: 8px;
+    background: #fff;
+    color: #171717;
+    font: inherit;
+}
+
+.file-input::file-selector-button {
+    margin-right: 12px;
+    padding: 8px 12px;
+    border: 1px solid #d4d4d4;
+    border-radius: 6px;
+    background: #f5f5f5;
+    color: #171717;
+    cursor: pointer;
+}
+
+.file-input:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.file-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+    font-size: 13px;
+}
+
+.file-name {
+    overflow-wrap: anywhere;
+    font-weight: 500;
+}
+
+.file-size {
+    color: #737373;
+}
+
+.training-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 24px 0;
+    color: #737373;
+    font-size: 13px;
+}
+
+.training-divider::before,
+.training-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: #e5e5e5;
+}

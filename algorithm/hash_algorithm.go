@@ -12,7 +12,7 @@ var (
 )
 
 const (
-	predictionLength = 10
+	predictionLength = 100
 	hashBase         = uint64(257)
 )
 
@@ -77,10 +77,6 @@ func (a *HashAlgorithm) Predict(state []byte, input []byte) ([]byte, error) {
 
 // longestSuffixLength возвращает максимальную длину суффикса input,
 // который встречается в state.
-//
-// Используется бинарный поиск, поскольку если суффикс длины k
-// встречается в state, то все его более короткие суффиксы
-// также встречаются.
 func longestSuffixLength(state []byte, input []byte) int {
 	maxLength := len(input)
 	if len(state) < maxLength {
