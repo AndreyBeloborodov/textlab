@@ -5,12 +5,13 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/AndreyBeloborodov/textlab/algorithm"
 	"github.com/AndreyBeloborodov/textlab/auth"
+	"github.com/AndreyBeloborodov/textlab/files"
 	"github.com/AndreyBeloborodov/textlab/models"
+	"github.com/AndreyBeloborodov/textlab/prediction"
+	"github.com/AndreyBeloborodov/textlab/training"
 	"github.com/AndreyBeloborodov/textlab/users"
-    "github.com/AndreyBeloborodov/textlab/algorithm"
-    "github.com/AndreyBeloborodov/textlab/training"
-    "github.com/AndreyBeloborodov/textlab/prediction"
 )
 
 func main() {
@@ -32,12 +33,12 @@ func main() {
 	passwordHasher := auth.NewArgon2PasswordHasher()
 
 	authService := auth.NewService(
-    	userService,
-    	passwordHasher,
-    	tokenManager,
-    	refreshRepository,
-    	refreshTokenTTL,
-    )
+		userService,
+		passwordHasher,
+		tokenManager,
+		refreshRepository,
+		refreshTokenTTL,
+	)
 	authHandler := auth.NewHandler(
 		authService,
 		refreshTokenTTL,
@@ -50,31 +51,34 @@ func main() {
 	modelService := models.NewService(modelRepository)
 	modelHandler := models.NewHandler(modelService)
 
-    trainingRepository := training.NewMemoryRepository()
+	trainingRepository := training.NewMemoryRepository()
 
-    store := algorithm.NewMemoryStore()
+	store := algorithm.NewMemoryStore()
 
-    trainingManager := training.NewManager(
-        trainingRepository,
-        algorithm.NewHashAlgorithm,
-        store,
-    )
-    
-    trainingService := training.NewService(
-        modelService,
-        trainingRepository,
-        trainingManager,
-    )
-    
-    trainingHandler := training.NewHandler(trainingService)
+	trainingManager := training.NewManager(
+		trainingRepository,
+		algorithm.NewHashAlgorithm,
+		store,
+	)
 
-    predictionService := prediction.NewService(
-    	modelService,
-    	store,
-    	algorithm.NewHashAlgorithm,
-    )
-    
-    predictionHandler := prediction.NewHandler(predictionService)
+	trainingService := training.NewService(
+		modelService,
+		trainingRepository,
+		trainingManager,
+	)
+
+	trainingHandler := training.NewHandler(
+		trainingService,
+		files.NewTextUploadValidator(),
+	)
+
+	predictionService := prediction.NewService(
+		modelService,
+		store,
+		algorithm.NewHashAlgorithm,
+	)
+
+	predictionHandler := prediction.NewHandler(predictionService)
 
 	mux := http.NewServeMux()
 
@@ -109,19 +113,19 @@ func main() {
 		authMiddleware.Authenticate(http.HandlerFunc(modelHandler.Delete)),
 	)
 
-    mux.Handle("POST /api/models/{id}/train",
-        authMiddleware.Authenticate(http.HandlerFunc(trainingHandler.Start)),
-    )
-    mux.Handle("POST /api/models/{id}/train/file",
-        authMiddleware.Authenticate(http.HandlerFunc(trainingHandler.StartFromFile)),
-    )
-    mux.Handle("GET /api/trainings/{id}",
-        authMiddleware.Authenticate(http.HandlerFunc(trainingHandler.GetStatus)),
-    )
+	mux.Handle("POST /api/models/{id}/train",
+		authMiddleware.Authenticate(http.HandlerFunc(trainingHandler.Start)),
+	)
+	mux.Handle("POST /api/models/{id}/train/file",
+		authMiddleware.Authenticate(http.HandlerFunc(trainingHandler.StartFromFile)),
+	)
+	mux.Handle("GET /api/trainings/{id}",
+		authMiddleware.Authenticate(http.HandlerFunc(trainingHandler.GetStatus)),
+	)
 
-    mux.Handle("POST /api/models/{id}/predict",
-        authMiddleware.Authenticate(http.HandlerFunc(predictionHandler.Predict)),
-    )
+	mux.Handle("POST /api/models/{id}/predict",
+		authMiddleware.Authenticate(http.HandlerFunc(predictionHandler.Predict)),
+	)
 
 	log.Println("TextLab server listening on :8080")
 
