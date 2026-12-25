@@ -13,7 +13,7 @@ import {
     startTrainingFromFile as startTrainingFromFileRequest,
     predict as predictRequest,
 } from "../services/models.js";
-    
+
 const route = useRoute();
 const router = useRouter();
 
@@ -241,7 +241,7 @@ async function requestPrediction(text, requestID) {
         }
     }
 }
-    
+
 watch(predictionText, (text) => {
     clearTimeout(predictionTimer);
 
@@ -316,243 +316,255 @@ onUnmounted(() => {
                 </div>
 
                 <template v-else-if="model">
-                    <div class="section-heading model-page-heading">
-                        <div>
+                    <header class="model-hero">
+                        <div class="model-hero-content">
                             <h1>{{ model.name }}</h1>
 
-                            <p class="section-description">
-                                ID: {{ model.id }}
-                            </p>
-                            <p class="section-description">
-                                Алгоритм: {{ model.algorithm_id }}
-                            </p>
-                            <p class="section-description">
-                                Общий объём обучающих данных:
-                                {{ historyLoading ? "Загружаем..." : formatTrainingSize(historyError ? null : totalTrainingBytes) }}
-                            </p>
+                            <div class="model-metadata">
+
+                                <p class="section-description">
+                                    ID: {{ model.id }}
+                                </p>
+                                <p class="section-description">
+                                    Алгоритм: {{ model.algorithm_id }}
+                                </p>
+                                <p class="section-description">
+                                    Общий объём обучающих данных:
+                                    {{ historyLoading ? "Загружаем..." : formatTrainingSize(historyError ? null : totalTrainingBytes) }}
+                                </p>
+                                </div>
                         </div>
-                    </div>
+                    </header>
 
-                    <section class="workspace-section">
-                        <h2>Обучение</h2>
+                    <div class="model-workspaces">
+                        <section class="workspace-section training-workspace">
+                            <h2>Обучение</h2>
 
-                        <p class="section-description">
-                            Введи текст, на котором будет обучена модель.
-                        </p>
-
-
-                        <div class="file-training">
-                            <h3>Обучение из файла</h3>
-                        
                             <p class="section-description">
-                                Выбери текстовый файл UTF-8 в формате TXT размером до 10 МБ.
+                                Введи текст, на котором будет обучена модель.
                             </p>
-                        
-                            <div class="file-controls">
-                                <input
-                                    ref="fileInput"
-                                    class="file-input"
-                                    type="file"
-                                    accept=".txt,text/plain"
-                                    :disabled="fileTrainingLoading"
-                                    @change="handleFileChange"
-                                />
-                        
-                                <div v-if="trainingFile" class="file-info">
-                                    <span class="file-name">
-                                        {{ trainingFile.name }}
-                                    </span>
-                        
-                                    <span class="file-size">
-                                        {{ (trainingFile.size / 1024).toFixed(1) }} КБ
-                                    </span>
-                        
+
+
+                            <div class="training-methods">
+                                <div class="file-training">
+                                    <h3>Обучение из файла</h3>
+
+                                    <p class="section-description">
+                                        Выбери текстовый файл UTF-8 в формате TXT размером до 10 МБ.
+                                    </p>
+
+                                    <div class="file-controls">
+                                        <input
+                                            ref="fileInput"
+                                            class="file-input"
+                                            type="file"
+                                            accept=".txt,text/plain"
+                                            :disabled="fileTrainingLoading"
+                                            @change="handleFileChange"
+                                        />
+
+                                        <div v-if="trainingFile" class="file-info">
+                                            <span class="file-name">
+                                                {{ trainingFile.name }}
+                                            </span>
+
+                                            <span class="file-size">
+                                                {{ (trainingFile.size / 1024).toFixed(1) }} КБ
+                                            </span>
+
+                                            <button
+                                                type="button"
+                                                class="secondary-button"
+                                                :disabled="fileTrainingLoading"
+                                                @click="clearTrainingFile"
+                                            >
+                                                Убрать
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <p
+                                        v-if="fileTrainingError"
+                                        class="error"
+                                        role="alert"
+                                    >
+                                        {{ fileTrainingError }}
+                                    </p>
+
                                     <button
                                         type="button"
-                                        class="secondary-button"
-                                        :disabled="fileTrainingLoading"
-                                        @click="clearTrainingFile"
+                                        class="submit-button"
+                                        :disabled="!trainingFile || fileTrainingLoading"
+                                        @click="startTrainingFromFile"
                                     >
-                                        Убрать
+                                        {{
+                                            fileTrainingLoading
+                                                ? "Загружаем файл..."
+                                                : "Обучить из файла"
+                                        }}
                                     </button>
+
+                                    <div
+                                        v-if="fileTrainingResult"
+                                        class="result-panel"
+                                        role="status"
+                                    >
+                                        <h3>Обучение отправлено</h3>
+
+                                        <p>
+                                            Сервер принял задачу на обучение из файла.
+                                        </p>
+
+                                        <pre class="result-json">{{ JSON.stringify(fileTrainingResult, null, 2) }}</pre>
+                                    </div>
                                 </div>
+
+                                <div class="manual-training">
+                                    <div class="training-divider">
+                                        <span>или введи текст вручную</span>
+                                    </div>
+
+                                    <form
+                                        class="workspace-form"
+                                        @submit.prevent="startTraining"
+                                    >
+                                        <textarea
+                                            v-model="trainingText"
+                                            class="text-area"
+                                            placeholder="Вставь обучающий текст..."
+                                            rows="8"
+                                            required
+                                            :disabled="trainingLoading"
+                                        ></textarea>
+
+                                        <p
+                                            v-if="trainingError"
+                                            class="error"
+                                            role="alert"
+                                        >
+                                            {{ trainingError }}
+                                        </p>
+
+                                        <button
+                                            type="submit"
+                                            class="submit-button"
+                                            :disabled="trainingLoading"
+                                        >
+                                            {{
+                                                trainingLoading
+                                                    ? "Запускаем обучение..."
+                                                    : "Начать обучение"
+                                            }}
+                                        </button>
+                                    </form>
+
+                                    <div
+                                        v-if="trainingResult"
+                                        class="result-panel"
+                                        role="status"
+                                    >
+                                        <h3>Обучение отправлено</h3>
+
+                                        <p>
+                                            Сервер принял задачу. Ниже — информация,
+                                            возвращённая API:
+                                        </p>
+
+                                        <pre class="result-json">{{ JSON.stringify(trainingResult, null, 2) }}</pre>
+                                    </div>
+                                    </div>
+                                </div>
+                        </section>
+
+                        <section class="workspace-section history-workspace">
+                            <div class="section-heading">
+                                <h2>История обучения</h2>
+                                <button
+                                    type="button"
+                                    class="secondary-button"
+                                    :disabled="historyLoading"
+                                    @click="loadTrainingHistory"
+                                >
+                                    {{ historyLoading ? "Обновляем..." : "Обновить" }}
+                                </button>
                             </div>
-                        
-                            <p
-                                v-if="fileTrainingError"
-                                class="error"
-                                role="alert"
-                            >
-                                {{ fileTrainingError }}
+
+                            <p v-if="historyError" class="error" role="alert">
+                                {{ historyError }}
                             </p>
-                        
-                            <button
-                                type="button"
-                                class="submit-button"
-                                :disabled="!trainingFile || fileTrainingLoading"
-                                @click="startTrainingFromFile"
+                            <p v-else-if="historyLoading" class="state-message">
+                                Загружаем историю...
+                            </p>
+                            <p v-else-if="trainingHistory.length === 0" class="section-description">
+                                Успешных обучений пока нет.
+                            </p>
+                            <div v-else class="model-list">
+                                <article
+                                    v-for="item in trainingHistory"
+                                    :key="item.id"
+                                    class="model-card"
+                                >
+                                    <div class="model-info">
+                                        <h3>Обучение #{{ item.id }}</h3>
+                                        <p class="model-id">
+                                            Завершено: {{ formatTrainingDate(item.completed_at) }}
+                                        </p>
+                                        <p class="model-id">
+                                            Данные: {{ formatTrainingSize(item.input_bytes) }}
+                                        </p>
+                                    </div>
+                                </article>
+                            </div>
+                        </section>
+
+                        <section class="workspace-section prediction-workspace">
+                            <h2>Предсказание</h2>
+
+                            <p class="section-description">
+                                Начни вводить текст. Продолжение появится серым
+                                цветом.
+                            </p>
+
+                            <div class="prediction-editor">
+                                <div
+                                    class="prediction-overlay"
+                                    aria-hidden="true"
+                                >
+                                    <span class="prediction-input">{{ predictionText }}</span>
+                                    <span class="prediction-suggestion">{{ prediction }}</span>
+                                </div>
+
+                                <textarea
+                                    v-model="predictionText"
+                                    class="prediction-input-area"
+                                    placeholder="Начни писать..."
+                                    rows="6"
+                                    spellcheck="false"
+                                    aria-label="Текст для предсказания"
+                                ></textarea>
+                            </div>
+
+                            <p
+                                v-if="predictionLoading"
+                                class="section-description"
                             >
-                                {{
-                                    fileTrainingLoading
-                                        ? "Загружаем файл..."
-                                        : "Обучить из файла"
-                                }}
-                            </button>
-                        
-                            <div
-                                v-if="fileTrainingResult"
-                                class="result-panel"
+                                Предсказываем продолжение...
+                            </p>
+
+                            <p
+                                v-if="predictionError"
+                                class="error"
                                 role="status"
                             >
-                                <h3>Обучение отправлено</h3>
-                        
-                                <p>
-                                    Сервер принял задачу на обучение из файла.
-                                </p>
-                        
-                                <pre class="result-json">{{ JSON.stringify(fileTrainingResult, null, 2) }}</pre>
-                            </div>
-                        </div>
-                        
-                        <div class="training-divider">
-                            <span>или введи текст вручную</span>
-                        </div>
-
-                        <form
-                            class="workspace-form"
-                            @submit.prevent="startTraining"
-                        >
-                            <textarea
-                                v-model="trainingText"
-                                class="text-area"
-                                placeholder="Вставь обучающий текст..."
-                                rows="8"
-                                required
-                                :disabled="trainingLoading"
-                            ></textarea>
-
-                            <p
-                                v-if="trainingError"
-                                class="error"
-                                role="alert"
-                            >
-                                {{ trainingError }}
+                                {{ predictionError }}
                             </p>
 
-                            <button
-                                type="submit"
-                                class="submit-button"
-                                :disabled="trainingLoading"
-                            >
-                                {{
-                                    trainingLoading
-                                        ? "Запускаем обучение..."
-                                        : "Начать обучение"
-                                }}
-                            </button>
-                        </form>
-
-                        <div
-                            v-if="trainingResult"
-                            class="result-panel"
-                            role="status"
-                        >
-                            <h3>Обучение отправлено</h3>
-
-                            <p>
-                                Сервер принял задачу. Ниже — информация,
-                                возвращённая API:
+                            <p class="prediction-hint">
+                                Серый текст — предположение модели, а не часть
+                                введённого текста.
                             </p>
-
-                            <pre class="result-json">{{ JSON.stringify(trainingResult, null, 2) }}</pre>
+                        </section>
                         </div>
-                    </section>
-
-                    <section class="workspace-section">
-                        <div class="section-heading">
-                            <h2>История обучения</h2>
-                            <button
-                                type="button"
-                                class="secondary-button"
-                                :disabled="historyLoading"
-                                @click="loadTrainingHistory"
-                            >
-                                {{ historyLoading ? "Обновляем..." : "Обновить" }}
-                            </button>
-                        </div>
-
-                        <p v-if="historyError" class="error" role="alert">
-                            {{ historyError }}
-                        </p>
-                        <p v-else-if="historyLoading" class="state-message">
-                            Загружаем историю...
-                        </p>
-                        <p v-else-if="trainingHistory.length === 0" class="section-description">
-                            Успешных обучений пока нет.
-                        </p>
-                        <div v-else class="model-list">
-                            <article
-                                v-for="item in trainingHistory"
-                                :key="item.id"
-                                class="model-card"
-                            >
-                                <div class="model-info">
-                                    <h3>Обучение #{{ item.id }}</h3>
-                                    <p class="model-id">
-                                        Завершено: {{ formatTrainingDate(item.completed_at) }}
-                                    </p>
-                                    <p class="model-id">
-                                        Данные: {{ formatTrainingSize(item.input_bytes) }}
-                                    </p>
-                                </div>
-                            </article>
-                        </div>
-                    </section>
-
-                    <section class="workspace-section">
-                        <h2>Предсказание</h2>
-
-                        <p class="section-description">
-                            Начни вводить текст. Продолжение появится серым
-                            цветом.
-                        </p>
-
-                        <div class="prediction-editor">
-                            <div
-                                class="prediction-overlay"
-                                aria-hidden="true"
-                            ><span class="prediction-input">{{ predictionText }}</span><span class="prediction-suggestion">{{ prediction }}</span></div>
-
-                            <textarea
-                                v-model="predictionText"
-                                class="prediction-input-area"
-                                placeholder="Начни писать..."
-                                rows="6"
-                                spellcheck="false"
-                                aria-label="Текст для предсказания"
-                            ></textarea>
-                        </div>
-
-                        <p
-                            v-if="predictionLoading"
-                            class="section-description"
-                        >
-                            Предсказываем продолжение...
-                        </p>
-
-                        <p
-                            v-if="predictionError"
-                            class="error"
-                            role="status"
-                        >
-                            {{ predictionError }}
-                        </p>
-
-                        <p class="prediction-hint">
-                            Серый текст — предположение модели, а не часть
-                            введённого текста.
-                        </p>
-                    </section>
                 </template>
             </div>
         </section>
