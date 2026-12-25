@@ -278,6 +278,9 @@ onUnmounted(() => {
                             <p class="section-description">
                                 ID: {{ model.id }}
                             </p>
+                            <p class="section-description">
+                                Алгоритм: {{ model.algorithm_id }}
+                            </p>
                         </div>
                     </div>
 

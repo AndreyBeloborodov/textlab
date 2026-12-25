@@ -6,12 +6,17 @@ import (
 )
 
 var (
-	ErrInvalidName = errors.New("invalid model name")
-	ErrInvalidOwner = errors.New("invalid owner id")
+	ErrInvalidName      = errors.New("invalid model name")
+	ErrInvalidOwner     = errors.New("invalid owner id")
+	ErrInvalidAlgorithm = errors.New("invalid model algorithm")
 )
 
+type AlgorithmCatalog interface {
+	Has(id string) bool
+}
+
 type Service interface {
-	Create(ownerID int, name string) (Model, error)
+	Create(ownerID int, name, algorithmID string) (Model, error)
 	Get(ownerID, id int) (Model, error)
 	GetAll(ownerID int) ([]Model, error)
 	Update(ownerID, id int, name string) (Model, error)
@@ -20,16 +25,19 @@ type Service interface {
 
 type service struct {
 	repository Repository
+	algorithms AlgorithmCatalog
 }
 
-func NewService(repository Repository) Service {
+func NewService(repository Repository, algorithms AlgorithmCatalog) Service {
 	return &service{
 		repository: repository,
+		algorithms: algorithms,
 	}
 }
 
-func (s *service) Create(ownerID int, name string) (Model, error) {
+func (s *service) Create(ownerID int, name, algorithmID string) (Model, error) {
 	name = strings.TrimSpace(name)
+	algorithmID = strings.TrimSpace(algorithmID)
 
 	if ownerID <= 0 {
 		return Model{}, ErrInvalidOwner
@@ -38,10 +46,14 @@ func (s *service) Create(ownerID int, name string) (Model, error) {
 	if name == "" {
 		return Model{}, ErrInvalidName
 	}
+	if s.algorithms == nil || !s.algorithms.Has(algorithmID) {
+		return Model{}, ErrInvalidAlgorithm
+	}
 
 	record, err := s.repository.Create(Record{
-		OwnerID: ownerID,
-		Name:    name,
+		OwnerID:     ownerID,
+		Name:        name,
+		AlgorithmID: algorithmID,
 	})
 	if err != nil {
 		return Model{}, err
@@ -133,8 +145,9 @@ func (s *service) Delete(ownerID, id int) error {
 
 func modelFromRecord(record Record) Model {
 	return Model{
-		ID:      record.ID,
-		OwnerID: record.OwnerID,
-		Name:    record.Name,
+		ID:          record.ID,
+		OwnerID:     record.OwnerID,
+		Name:        record.Name,
+		AlgorithmID: record.AlgorithmID,
 	}
 }

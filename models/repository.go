@@ -7,9 +7,10 @@ var (
 )
 
 type Record struct {
-	ID      int
-	OwnerID int
-	Name    string
+	ID          int
+	OwnerID     int
+	Name        string
+	AlgorithmID string
 }
 
 type Repository interface {

@@ -25,6 +25,9 @@ const emit = defineEmits(["delete", "open"]);
             <p class="model-id">
                 ID: {{ model.id }}
             </p>
+            <p class="model-id">
+                Алгоритм: {{ model.algorithm_id }}
+            </p>
         </div>
 
         <div class="model-actions">

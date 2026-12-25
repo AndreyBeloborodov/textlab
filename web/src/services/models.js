@@ -16,12 +16,23 @@ export async function getModels() {
 
 }
 
+export async function getAlgorithms() {
+    const data = await apiRequest("/api/algorithms");
+
+    if (Array.isArray(data)) {
+        return data;
+    }
+
+    throw new Error("Сервер вернул некорректный список алгоритмов.");
+}
+
 // Создать модель.
-export async function createModel(name) {
+export async function createModel(name, algorithmID) {
     const data = await apiRequest("/api/models", {
         method: "POST",
         body: JSON.stringify({
             name,
+            algorithm_id: algorithmID,
         }),
     });
     

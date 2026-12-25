@@ -48,7 +48,23 @@ func main() {
 	authMiddleware := auth.NewMiddleware(tokenManager)
 
 	modelRepository := models.NewMemoryRepository()
-	modelService := models.NewService(modelRepository)
+	algorithmRegistry, err := algorithm.NewRegistry(
+		algorithm.Definition{
+			ID:      "word-ngram",
+			Name:    "Word n-gram",
+			Factory: algorithm.NewWordNGramAlgorithm,
+		},
+		algorithm.Definition{
+			ID:      "hash",
+			Name:    "Hash continuation",
+			Factory: algorithm.NewHashAlgorithm,
+		},
+	)
+	if err != nil {
+		log.Fatalf("create algorithm registry: %v", err)
+	}
+	algorithmHandler := algorithm.NewHandler(algorithmRegistry)
+	modelService := models.NewService(modelRepository, algorithmRegistry)
 	modelHandler := models.NewHandler(modelService)
 
 	trainingRepository := training.NewMemoryRepository()
@@ -57,7 +73,7 @@ func main() {
 
 	trainingManager := training.NewManager(
 		trainingRepository,
-		algorithm.NewHashAlgorithm,
+		algorithmRegistry,
 		store,
 	)
 
@@ -75,12 +91,13 @@ func main() {
 	predictionService := prediction.NewService(
 		modelService,
 		store,
-		algorithm.NewHashAlgorithm,
+		algorithmRegistry,
 	)
 
 	predictionHandler := prediction.NewHandler(predictionService)
 
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/algorithms", algorithmHandler.GetAll)
 
 	// Авторизация: эти маршруты не требуют access-токена.
 	mux.HandleFunc("POST /api/auth/register", authHandler.Register)

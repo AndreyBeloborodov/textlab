@@ -20,7 +20,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
     font: inherit;
 }
 
@@ -128,6 +129,16 @@ input:disabled {
     color: #000;
 
     outline: none;
+}
+
+.field select {
+    width: 100%;
+    min-height: 44px;
+    padding: 12px;
+    border: 1px solid #808080;
+    border-radius: 0;
+    background: #fff;
+    color: #000;
 }
 
 .field input::placeholder {
@@ -328,7 +339,7 @@ input:disabled {
 
 .create-model-form {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
     align-items: end;
     gap: 12px;
 

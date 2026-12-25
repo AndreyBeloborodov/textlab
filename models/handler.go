@@ -20,7 +20,8 @@ func NewHandler(service Service) *Handler {
 }
 
 type createModelRequest struct {
-	Name string `json:"name"`
+	Name        string `json:"name"`
+	AlgorithmID string `json:"algorithm_id"`
 }
 
 type updateModelRequest struct {
@@ -28,9 +29,10 @@ type updateModelRequest struct {
 }
 
 type modelResponse struct {
-	ID      int    `json:"id"`
-	OwnerID int    `json:"owner_id"`
-	Name    string `json:"name"`
+	ID          int    `json:"id"`
+	OwnerID     int    `json:"owner_id"`
+	Name        string `json:"name"`
+	AlgorithmID string `json:"algorithm_id"`
 }
 
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
@@ -47,7 +49,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	model, err := h.service.Create(userID, request.Name)
+	model, err := h.service.Create(userID, request.Name, request.AlgorithmID)
 	if err != nil {
 		handleModelError(w, err)
 		return
@@ -158,9 +160,10 @@ func parseModelID(r *http.Request) (int, bool) {
 
 func modelResponseFromModel(model Model) modelResponse {
 	return modelResponse{
-		ID:      model.ID,
-		OwnerID: model.OwnerID,
-		Name:    model.Name,
+		ID:          model.ID,
+		OwnerID:     model.OwnerID,
+		Name:        model.Name,
+		AlgorithmID: model.AlgorithmID,
 	}
 }
 
@@ -174,6 +177,9 @@ func handleModelError(w http.ResponseWriter, err error) {
 
 	case errors.Is(err, ErrInvalidOwner):
 		writeModelError(w, http.StatusBadRequest, "invalid owner")
+
+	case errors.Is(err, ErrInvalidAlgorithm):
+		writeModelError(w, http.StatusBadRequest, "unsupported algorithm")
 
 	default:
 		writeModelError(w, http.StatusInternalServerError, "internal server error")

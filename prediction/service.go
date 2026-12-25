@@ -8,10 +8,10 @@ import (
 )
 
 var (
-	ErrModelNotFound       = errors.New("model not found")
-	ErrModelNotTrained     = errors.New("model is not trained")
+	ErrModelNotFound        = errors.New("model not found")
+	ErrModelNotTrained      = errors.New("model is not trained")
 	ErrAlgorithmUnavailable = errors.New("algorithm factory is not configured")
-	ErrEmptyInput          = errors.New("prediction input must not be empty")
+	ErrEmptyInput           = errors.New("prediction input must not be empty")
 )
 
 type Service interface {
@@ -19,20 +19,20 @@ type Service interface {
 }
 
 type service struct {
-	models  models.Service
-	store   algorithm.Store
-	factory algorithm.Factory
+	models     models.Service
+	store      algorithm.Store
+	algorithms algorithm.Registry
 }
 
 func NewService(
 	modelService models.Service,
 	store algorithm.Store,
-	factory algorithm.Factory,
+	algorithms algorithm.Registry,
 ) Service {
 	return &service{
-		models:  modelService,
-		store:   store,
-		factory: factory,
+		models:     modelService,
+		store:      store,
+		algorithms: algorithms,
 	}
 }
 
@@ -45,11 +45,12 @@ func (s *service) Predict(
 	}
 
 	// Проверяем существование модели и права пользователя.
-	if _, err := s.models.Get(ownerID, modelID); err != nil {
+	model, err := s.models.Get(ownerID, modelID)
+	if err != nil {
 		return "", ErrModelNotFound
 	}
 
-	if s.factory == nil || s.store == nil {
+	if s.algorithms == nil || s.store == nil {
 		return "", ErrAlgorithmUnavailable
 	}
 
@@ -63,8 +64,8 @@ func (s *service) Predict(
 	}
 
 	// Создаём алгоритм и выполняем предсказание.
-	alg := s.factory()
-	if alg == nil {
+	alg, err := s.algorithms.New(model.AlgorithmID)
+	if err != nil {
 		return "", ErrAlgorithmUnavailable
 	}
 

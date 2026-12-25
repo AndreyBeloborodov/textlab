@@ -9,6 +9,7 @@ import { logout } from "../services/auth.js";
     
 import {
     getModels,
+    getAlgorithms,
     createModel,
     deleteModel,
 } from "../services/models.js";
@@ -19,7 +20,12 @@ const models = ref([]);
 const modelsLoading = ref(false);
 const modelsError = ref("");
 
+const algorithms = ref([]);
+const algorithmsLoading = ref(false);
+const algorithmsError = ref("");
+
 const newModelName = ref("");
+const newAlgorithmID = ref("");
 const creatingModel = ref(false);
 const createError = ref("");
 
@@ -49,6 +55,23 @@ async function loadModels() {
     }
 }
 
+async function loadAlgorithms() {
+    algorithmsLoading.value = true;
+    algorithmsError.value = "";
+
+    try {
+        algorithms.value = await getAlgorithms();
+        if (!algorithms.value.some((item) => item.id === newAlgorithmID.value)) {
+            newAlgorithmID.value = algorithms.value[0]?.id ?? "";
+        }
+    } catch (err) {
+        algorithmsError.value =
+            err.message || "Не удалось загрузить список алгоритмов.";
+    } finally {
+        algorithmsLoading.value = false;
+    }
+}
+
 async function submitCreateModel() {
     createError.value = "";
 
@@ -59,6 +82,11 @@ async function submitCreateModel() {
         return;
     }
 
+    if (!newAlgorithmID.value) {
+        createError.value = "Выбери алгоритм для модели.";
+        return;
+    }
+
     if (creatingModel.value) {
         return;
     }
@@ -66,7 +94,7 @@ async function submitCreateModel() {
     creatingModel.value = true;
 
     try {
-        const model = await createModel(name);
+        const model = await createModel(name, newAlgorithmID.value);
 
         models.value.push(model);
         newModelName.value = "";
@@ -119,7 +147,10 @@ async function handleLogout() {
     }
 }
 
-onMounted(loadModels);
+onMounted(() => {
+    loadModels();
+    loadAlgorithms();
+});
 </script>
 
 <template>
@@ -165,10 +196,40 @@ onMounted(loadModels);
                         >
                     </div>
 
+                    <div class="field">
+                        <label for="model-algorithm">Алгоритм</label>
+                        <select
+                            id="model-algorithm"
+                            v-model="newAlgorithmID"
+                            required
+                            :disabled="creatingModel || algorithmsLoading || algorithms.length === 0"
+                        >
+                            <option value="" disabled>
+                                {{
+                                    algorithmsLoading
+                                        ? "Загружаем алгоритмы..."
+                                        : algorithmsError
+                                            ? "Не удалось загрузить алгоритмы"
+                                            : "Выбери алгоритм"
+                                }}
+                            </option>
+                            <option
+                                v-for="item in algorithms"
+                                :key="item.id"
+                                :value="item.id"
+                            >
+                                {{ item.name }}
+                            </option>
+                        </select>
+                        <p v-if="algorithmsError" class="error" role="alert">
+                            {{ algorithmsError }}
+                        </p>
+                    </div>
+
                     <button
                         type="submit"
                         class="submit-button create-button"
-                        :disabled="creatingModel"
+                        :disabled="creatingModel || algorithmsLoading || algorithms.length === 0"
                     >
                         {{
                             creatingModel
