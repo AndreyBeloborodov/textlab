@@ -165,6 +165,47 @@ func (h *Handler) GetStatus(w http.ResponseWriter, r *http.Request) {
 
 }
 
+func (h *Handler) GetHistory(w http.ResponseWriter, r *http.Request) {
+	ownerID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	modelID, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil || modelID <= 0 {
+		http.Error(w, "invalid model id", http.StatusBadRequest)
+		return
+	}
+
+	history, err := h.service.GetHistory(ownerID, modelID)
+	if err != nil {
+		if errors.Is(err, ErrModelNotFound) {
+			http.Error(w, "model not found", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "failed to get training history", http.StatusInternalServerError)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, history)
+}
+
+func (h *Handler) GetSummaries(w http.ResponseWriter, r *http.Request) {
+	ownerID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	summaries, err := h.service.GetSummaries(ownerID)
+	if err != nil {
+		http.Error(w, "failed to get training summaries", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, summaries)
+}
+
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

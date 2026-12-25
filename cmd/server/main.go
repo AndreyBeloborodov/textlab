@@ -139,6 +139,12 @@ func main() {
 	mux.Handle("GET /api/trainings/{id}",
 		authMiddleware.Authenticate(http.HandlerFunc(trainingHandler.GetStatus)),
 	)
+	mux.Handle("GET /api/models/{id}/trainings",
+		authMiddleware.Authenticate(http.HandlerFunc(trainingHandler.GetHistory)),
+	)
+	mux.Handle("GET /api/training-summaries",
+		authMiddleware.Authenticate(http.HandlerFunc(trainingHandler.GetSummaries)),
+	)
 
 	mux.Handle("POST /api/models/{id}/predict",
 		authMiddleware.Authenticate(http.HandlerFunc(predictionHandler.Predict)),

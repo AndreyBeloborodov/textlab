@@ -10,6 +10,7 @@ import { logout } from "../services/auth.js";
 import {
     getModels,
     getAlgorithms,
+    getTrainingSummaries,
     createModel,
     deleteModel,
 } from "../services/models.js";
@@ -19,6 +20,8 @@ const router = useRouter();
 const models = ref([]);
 const modelsLoading = ref(false);
 const modelsError = ref("");
+const trainingTotals = ref({});
+const trainingTotalsError = ref("");
 
 const algorithms = ref([]);
 const algorithmsLoading = ref(false);
@@ -69,6 +72,20 @@ async function loadAlgorithms() {
             err.message || "Не удалось загрузить список алгоритмов.";
     } finally {
         algorithmsLoading.value = false;
+    }
+}
+
+async function loadTrainingTotals() {
+    trainingTotalsError.value = "";
+
+    try {
+        const summaries = await getTrainingSummaries();
+        trainingTotals.value = Object.fromEntries(
+            summaries.map((item) => [item.model_id, item.total_input_bytes]),
+        );
+    } catch (err) {
+        trainingTotalsError.value =
+            err.message || "Не удалось загрузить объём обучающих данных.";
     }
 }
 
@@ -150,6 +167,7 @@ async function handleLogout() {
 onMounted(() => {
     loadModels();
     loadAlgorithms();
+    loadTrainingTotals();
 });
 </script>
 
@@ -248,6 +266,9 @@ onMounted(() => {
                 </p>
 
                 <div class="models-section">
+                    <p v-if="trainingTotalsError" class="error" role="alert">
+                        {{ trainingTotalsError }}
+                    </p>
                     <div
                         v-if="modelsLoading"
                         class="state-message"
@@ -291,6 +312,7 @@ onMounted(() => {
                             v-for="model in models"
                             :key="model.id"
                             :model="model"
+                            :training-bytes="trainingTotals[model.id] ?? null"
                             :deleting="deletingModelID === model.id"
                             :disabled="deletingModelID !== null"
                             @delete="removeModel(model)"

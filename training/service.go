@@ -16,6 +16,8 @@ var (
 type Service interface {
 	Start(ownerID, modelID int, text string) (Training, error)
 	GetStatus(ownerID, trainingID int) (Training, error)
+	GetHistory(ownerID, modelID int) ([]Training, error)
+	GetSummaries(ownerID int) ([]TrainingSummary, error)
 }
 
 type service struct {
@@ -50,16 +52,16 @@ func (s *service) Start(
 	}
 
 	t, err := s.repo.Create(Training{
-		ModelID:   modelID,
-		Text:      text,
-		Status:    StatusPending,
-		CreatedAt: time.Now().UTC(),
+		ModelID:    modelID,
+		InputBytes: int64(len(text)),
+		Status:     StatusPending,
+		CreatedAt:  time.Now().UTC(),
 	})
 	if err != nil {
 		return Training{}, err
 	}
 
-	if err := s.manager.Submit(t.ID, model.AlgorithmID); err != nil {
+	if err := s.manager.Submit(t.ID, model.AlgorithmID, []byte(text)); err != nil {
 		t.Status = StatusFailed
 		t.Error = err.Error()
 
@@ -73,6 +75,51 @@ func (s *service) Start(
 	// Менеджер уже обновил статус до running.
 	// Перечитываем запись, чтобы вернуть актуальное состояние.
 	return s.repo.Get(t.ID)
+}
+
+func (s *service) GetHistory(ownerID, modelID int) ([]Training, error) {
+	if _, err := s.models.Get(ownerID, modelID); err != nil {
+		return nil, ErrModelNotFound
+	}
+
+	records, err := s.repo.GetByModelID(modelID)
+	if err != nil {
+		return nil, err
+	}
+
+	history := make([]Training, 0, len(records))
+	for i := len(records) - 1; i >= 0; i-- {
+		if records[i].Status == StatusCompleted {
+			history = append(history, records[i])
+		}
+	}
+	return history, nil
+}
+
+func (s *service) GetSummaries(ownerID int) ([]TrainingSummary, error) {
+	ownedModels, err := s.models.GetAll(ownerID)
+	if err != nil {
+		return nil, err
+	}
+
+	modelIDs := make([]int, 0, len(ownedModels))
+	for _, model := range ownedModels {
+		modelIDs = append(modelIDs, model.ID)
+	}
+
+	totals, err := s.repo.GetSuccessfulInputBytes(modelIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	summaries := make([]TrainingSummary, 0, len(ownedModels))
+	for _, model := range ownedModels {
+		summaries = append(summaries, TrainingSummary{
+			ModelID:         model.ID,
+			TotalInputBytes: totals[model.ID],
+		})
+	}
+	return summaries, nil
 }
 
 func (s *service) GetStatus(

@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import AppHeader from "../components/AppHeader.vue";
@@ -8,6 +8,7 @@ import { logout } from "../services/auth.js";
 
 import {
     getModel,
+    getTrainingHistory,
     startTraining as startTrainingRequest,
     startTrainingFromFile as startTrainingFromFileRequest,
     predict as predictRequest,
@@ -24,6 +25,16 @@ const trainingText = ref("");
 const trainingLoading = ref(false);
 const trainingError = ref("");
 const trainingResult = ref(null);
+
+const trainingHistory = ref([]);
+const historyLoading = ref(false);
+const historyError = ref("");
+const totalTrainingBytes = computed(() =>
+    trainingHistory.value.reduce(
+        (total, item) => total + Number(item.input_bytes || 0),
+        0,
+    ),
+);
 
 // Состояние обучения из файла.
 const trainingFile = ref(null);
@@ -71,6 +82,37 @@ async function loadModel() {
     } finally {
         modelLoading.value = false;
     }
+}
+
+async function loadTrainingHistory() {
+    historyLoading.value = true;
+    historyError.value = "";
+
+    try {
+        trainingHistory.value = await getTrainingHistory(modelID);
+    } catch (err) {
+        historyError.value =
+            err.message || "Не удалось загрузить историю обучения.";
+    } finally {
+        historyLoading.value = false;
+    }
+}
+
+function formatTrainingDate(value) {
+    return new Intl.DateTimeFormat("ru-RU", {
+        dateStyle: "short",
+        timeStyle: "short",
+    }).format(new Date(value));
+}
+
+function formatTrainingSize(bytes) {
+    if (bytes == null) {
+        return "—";
+    }
+    if (bytes < 1024 * 1024) {
+        return `${(bytes / 1024).toFixed(1)} КБ`;
+    }
+    return `${(bytes / (1024 * 1024)).toFixed(2)} МиБ`;
 }
 
 async function startTraining() {
@@ -224,7 +266,10 @@ function goToDashboard() {
     router.push({ name: "dashboard" });
 }
 
-onMounted(loadModel);
+onMounted(() => {
+    loadModel();
+    loadTrainingHistory();
+});
 
 onUnmounted(() => {
     clearTimeout(predictionTimer);
@@ -280,6 +325,10 @@ onUnmounted(() => {
                             </p>
                             <p class="section-description">
                                 Алгоритм: {{ model.algorithm_id }}
+                            </p>
+                            <p class="section-description">
+                                Общий объём обучающих данных:
+                                {{ historyLoading ? "Загружаем..." : formatTrainingSize(historyError ? null : totalTrainingBytes) }}
                             </p>
                         </div>
                     </div>
@@ -416,6 +465,47 @@ onUnmounted(() => {
                             </p>
 
                             <pre class="result-json">{{ JSON.stringify(trainingResult, null, 2) }}</pre>
+                        </div>
+                    </section>
+
+                    <section class="workspace-section">
+                        <div class="section-heading">
+                            <h2>История обучения</h2>
+                            <button
+                                type="button"
+                                class="secondary-button"
+                                :disabled="historyLoading"
+                                @click="loadTrainingHistory"
+                            >
+                                {{ historyLoading ? "Обновляем..." : "Обновить" }}
+                            </button>
+                        </div>
+
+                        <p v-if="historyError" class="error" role="alert">
+                            {{ historyError }}
+                        </p>
+                        <p v-else-if="historyLoading" class="state-message">
+                            Загружаем историю...
+                        </p>
+                        <p v-else-if="trainingHistory.length === 0" class="section-description">
+                            Успешных обучений пока нет.
+                        </p>
+                        <div v-else class="model-list">
+                            <article
+                                v-for="item in trainingHistory"
+                                :key="item.id"
+                                class="model-card"
+                            >
+                                <div class="model-info">
+                                    <h3>Обучение #{{ item.id }}</h3>
+                                    <p class="model-id">
+                                        Завершено: {{ formatTrainingDate(item.completed_at) }}
+                                    </p>
+                                    <p class="model-id">
+                                        Данные: {{ formatTrainingSize(item.input_bytes) }}
+                                    </p>
+                                </div>
+                            </article>
                         </div>
                     </section>
 

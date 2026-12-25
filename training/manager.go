@@ -2,6 +2,7 @@ package training
 
 import (
 	"errors"
+	"time"
 
 	"github.com/AndreyBeloborodov/textlab/algorithm"
 )
@@ -12,12 +13,13 @@ var (
 )
 
 type Manager interface {
-	Submit(trainingID int, algorithmID string) error
+	Submit(trainingID int, algorithmID string, data []byte) error
 }
 
 type submitRequest struct {
 	trainingID  int
 	algorithmID string
+	data        []byte
 	result      chan error
 }
 
@@ -55,12 +57,13 @@ func NewManager(
 
 }
 
-func (m *manager) Submit(trainingID int, algorithmID string) error {
+func (m *manager) Submit(trainingID int, algorithmID string, data []byte) error {
 	result := make(chan error, 1)
 
 	m.submitCh <- submitRequest{
 		trainingID:  trainingID,
 		algorithmID: algorithmID,
+		data:        append([]byte(nil), data...),
 		result:      result,
 	}
 
@@ -131,7 +134,7 @@ func (m *manager) handleSubmit(
 	request.result <- nil
 
 	go func() {
-		state, err := alg.Train(previousState, []byte(t.Text))
+		state, err := alg.Train(previousState, request.data)
 
 		m.resultCh <- trainingResult{
 			trainingID: t.ID,
@@ -162,6 +165,8 @@ func (m *manager) handleResult(
 		} else {
 			t.Status = StatusCompleted
 			t.Error = ""
+			completedAt := time.Now().UTC()
+			t.CompletedAt = &completedAt
 		}
 	}
 

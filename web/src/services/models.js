@@ -77,6 +77,26 @@ export async function startTrainingFromFile(modelID, file) {
 }
 
 // Получить предсказание модели.
+export async function getTrainingHistory(modelID) {
+    const data = await apiRequest(`/api/models/${modelID}/trainings`);
+
+    if (Array.isArray(data)) {
+        return data;
+    }
+
+    throw new Error("Сервер вернул некорректную историю обучения.");
+}
+
+export async function getTrainingSummaries() {
+    const data = await apiRequest("/api/training-summaries");
+
+    if (Array.isArray(data)) {
+        return data;
+    }
+
+    throw new Error("Сервер вернул некорректную сводку обучения.");
+}
+
 export async function predict(modelID, text) {
     const data = await apiRequest(`/api/models/${modelID}/predict`, {
         method: "POST",

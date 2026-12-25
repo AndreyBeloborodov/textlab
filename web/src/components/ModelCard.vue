@@ -12,9 +12,23 @@ defineProps({
         type: Boolean,
         default: false,
     },
+    trainingBytes: {
+        type: Number,
+        default: null,
+    },
 });
 
 const emit = defineEmits(["delete", "open"]);
+
+function formatTrainingSize(bytes) {
+    if (bytes == null) {
+        return "—";
+    }
+    if (bytes < 1024 * 1024) {
+        return `${(bytes / 1024).toFixed(1)} КБ`;
+    }
+    return `${(bytes / (1024 * 1024)).toFixed(2)} МиБ`;
+}
 </script>
 
 <template>
@@ -27,6 +41,9 @@ const emit = defineEmits(["delete", "open"]);
             </p>
             <p class="model-id">
                 Алгоритм: {{ model.algorithm_id }}
+            </p>
+            <p class="model-id">
+                Обучающий объём: {{ formatTrainingSize(trainingBytes) }}
             </p>
         </div>
 
