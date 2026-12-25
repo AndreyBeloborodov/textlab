@@ -2,19 +2,27 @@ package algorithm
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
+	"fmt"
 )
 
 var (
-	ErrEmptyTraining = errors.New("training data is empty")
-	ErrNoMatch       = errors.New("no matching suffix found")
+	ErrEmptyTraining  = errors.New("training data is empty")
+	ErrNoMatch        = errors.New("no matching suffix found")
 	ErrNoContinuation = errors.New("no continuation available")
 )
 
 const (
 	predictionLength = 100
 	hashBase         = uint64(257)
+	hashStateVersion = 1
 )
+
+type hashState struct {
+	Version   int      `json:"version"`
+	Documents [][]byte `json:"documents"`
+}
 
 type HashAlgorithm struct{}
 
@@ -24,15 +32,30 @@ func NewHashAlgorithm() Algorithm {
 
 // Train возвращает состояние обученной модели.
 // Для HashAlgorithm состоянием является сам обучающий текст.
-func (a *HashAlgorithm) Train(data []byte) ([]byte, error) {
+func (a *HashAlgorithm) Train(previousState []byte, data []byte) ([]byte, error) {
 	if len(data) == 0 {
 		return nil, ErrEmptyTraining
 	}
 
-	state := make([]byte, len(data))
-	copy(state, data)
+	state := hashState{Version: hashStateVersion}
+	if len(previousState) > 0 {
+		if err := json.Unmarshal(previousState, &state); err != nil {
+			return nil, fmt.Errorf("decode hash state: %w", err)
+		}
+		if state.Version != hashStateVersion || len(state.Documents) == 0 {
+			return nil, errors.New("invalid hash state")
+		}
+	}
 
-	return state, nil
+	document := append([]byte(nil), data...)
+	state.Documents = append(state.Documents, document)
+
+	encoded, err := json.Marshal(state)
+	if err != nil {
+		return nil, fmt.Errorf("encode hash state: %w", err)
+	}
+	return encoded, nil
+
 }
 
 // Predict находит самое длинное совпадение суффикса input
@@ -46,31 +69,47 @@ func (a *HashAlgorithm) Predict(state []byte, input []byte) ([]byte, error) {
 		return nil, ErrNoMatch
 	}
 
-	length := longestSuffixLength(state, input)
-	if length == 0 {
+	var model hashState
+	if err := json.Unmarshal(state, &model); err != nil {
+		return nil, fmt.Errorf("decode hash state: %w", err)
+	}
+	if model.Version != hashStateVersion || len(model.Documents) == 0 {
+		return nil, errors.New("invalid hash state")
+	}
+
+	bestLength := 0
+	var bestDocument []byte
+	bestPosition := -1
+	for _, document := range model.Documents {
+		length := longestSuffixLength(document, input)
+		if length > bestLength {
+			bestLength = length
+			suffix := input[len(input)-length:]
+			bestDocument = document
+			bestPosition = findLeftmost(document, suffix)
+		}
+	}
+	if bestLength == 0 {
 		return nil, ErrNoMatch
 	}
 
-	suffix := input[len(input)-length:]
-
-	position := findLeftmost(state, suffix)
-	if position == -1 {
+	if bestPosition == -1 {
 		return nil, ErrNoMatch
 	}
 
-	start := position + length
+	start := bestPosition + bestLength
 
-	if start >= len(state) {
+	if start >= len(bestDocument) {
 		return nil, ErrNoContinuation
 	}
 
 	end := start + predictionLength
-	if end > len(state) {
-		end = len(state)
+	if end > len(bestDocument) {
+		end = len(bestDocument)
 	}
 
 	result := make([]byte, end-start)
-	copy(result, state[start:end])
+	copy(result, bestDocument[start:end])
 
 	return result, nil
 }

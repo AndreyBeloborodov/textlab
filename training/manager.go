@@ -109,6 +109,14 @@ func (m *manager) handleSubmit(
 		return
 	}
 
+	previousState, err := m.store.Get(algorithm.ModelKey(t.ModelID))
+	if errors.Is(err, algorithm.ErrNotFound) {
+		previousState = nil
+	} else if err != nil {
+		request.result <- err
+		return
+	}
+
 	t.Status = StatusRunning
 	t.Error = ""
 
@@ -123,7 +131,7 @@ func (m *manager) handleSubmit(
 	request.result <- nil
 
 	go func() {
-		state, err := alg.Train([]byte(t.Text))
+		state, err := alg.Train(previousState, []byte(t.Text))
 
 		m.resultCh <- trainingResult{
 			trainingID: t.ID,

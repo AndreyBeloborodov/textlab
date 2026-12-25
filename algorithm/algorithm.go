@@ -3,7 +3,7 @@ package algorithm
 import "errors"
 
 type Trainer interface {
-	Train(data []byte) ([]byte, error)
+	Train(previousState []byte, data []byte) ([]byte, error)
 }
 
 type Predictor interface {

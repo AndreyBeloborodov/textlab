@@ -33,8 +33,8 @@ func NewWordNGramAlgorithm() Algorithm {
 	return &WordNGramAlgorithm{}
 }
 
-// Train counts observed next words for each context of one to four words.
-func (a *WordNGramAlgorithm) Train(data []byte) ([]byte, error) {
+// Train adds next-word observations from data to the previous model state.
+func (a *WordNGramAlgorithm) Train(previousState []byte, data []byte) ([]byte, error) {
 	if len(data) == 0 {
 		return nil, ErrEmptyTraining
 	}
@@ -43,12 +43,27 @@ func (a *WordNGramAlgorithm) Train(data []byte) ([]byte, error) {
 	}
 
 	tokens := strings.Fields(string(data))
-	if len(tokens) < 2 {
+	if len(tokens) == 0 {
 		return nil, ErrEmptyTraining
 	}
 
-	counts := make(map[string]map[string]int)
-	firstSeen := make(map[string][]string)
+	state := wordNGramState{
+		Version:     wordNGramVersion,
+		MaxOrder:    wordNGramMaxOrder,
+		Transitions: make(map[string][]wordNGramTransition),
+	}
+	if len(previousState) > 0 {
+		if err := json.Unmarshal(previousState, &state); err != nil {
+			return nil, fmt.Errorf("decode word n-gram state: %w", err)
+		}
+		if err := wordNGramValidateState(state); err != nil {
+			return nil, err
+		}
+	}
+	if len(tokens) < 2 && len(previousState) == 0 {
+		return nil, ErrEmptyTraining
+	}
+
 	for position := 1; position < len(tokens); position++ {
 		maxOrder := position
 		if maxOrder > wordNGramMaxOrder {
@@ -60,30 +75,20 @@ func (a *WordNGramAlgorithm) Train(data []byte) ([]byte, error) {
 				return nil, fmt.Errorf("encode word context: %w", err)
 			}
 			next := tokens[position]
-			if counts[key] == nil {
-				counts[key] = make(map[string]int)
+			choices := state.Transitions[key]
+			found := false
+			for i := range choices {
+				if choices[i].Word == next {
+					choices[i].Count++
+					found = true
+					break
+				}
 			}
-			if counts[key][next] == 0 {
-				firstSeen[key] = append(firstSeen[key], next)
+			if !found {
+				choices = append(choices, wordNGramTransition{Word: next, Count: 1})
 			}
-			counts[key][next]++
+			state.Transitions[key] = choices
 		}
-	}
-
-	state := wordNGramState{
-		Version:     wordNGramVersion,
-		MaxOrder:    wordNGramMaxOrder,
-		Transitions: make(map[string][]wordNGramTransition, len(counts)),
-	}
-	for key, words := range firstSeen {
-		transitions := make([]wordNGramTransition, 0, len(words))
-		for _, word := range words {
-			transitions = append(transitions, wordNGramTransition{
-				Word:  word,
-				Count: counts[key][word],
-			})
-		}
-		state.Transitions[key] = transitions
 	}
 
 	encoded, err := json.Marshal(state)

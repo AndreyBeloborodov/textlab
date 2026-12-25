@@ -11,28 +11,28 @@ func TestHashAlgorithmTrain(t *testing.T) {
 
 	input := []byte("hello world")
 
-	state, err := algo.Train(input)
+	state, err := algo.Train(nil, input)
 	if err != nil {
 		t.Fatalf("Train() error = %v", err)
-	}
-
-	if !bytes.Equal(state, input) {
-		t.Fatalf("Train() = %q, want %q", state, input)
 	}
 
 	// Состояние не должно зависеть от последующих изменений
 	// исходного массива байтов.
 	input[0] = 'X'
 
-	if !bytes.Equal(state, []byte("hello world")) {
-		t.Fatalf("state unexpectedly changed: %q", state)
+	got, err := algo.Predict(state, []byte("hello"))
+	if err != nil {
+		t.Fatalf("Predict() error = %v", err)
+	}
+	if want := []byte(" world"); !bytes.Equal(got, want) {
+		t.Fatalf("Predict() = %q, want %q", got, want)
 	}
 }
 
 func TestHashAlgorithmTrainEmpty(t *testing.T) {
 	algo := NewHashAlgorithm()
 
-	_, err := algo.Train(nil)
+	_, err := algo.Train(nil, nil)
 	if !errors.Is(err, ErrEmptyTraining) {
 		t.Fatalf("Train() error = %v, want %v", err, ErrEmptyTraining)
 	}
@@ -41,7 +41,7 @@ func TestHashAlgorithmTrainEmpty(t *testing.T) {
 func TestHashAlgorithmPredictUsesLongestSuffix(t *testing.T) {
 	algo := NewHashAlgorithm()
 
-	state := []byte("abcXbcYcZ")
+	state := trainHashState(t, []byte("abcXbcYcZ"))
 	input := []byte("qqabc")
 
 	got, err := algo.Predict(state, input)
@@ -58,7 +58,7 @@ func TestHashAlgorithmPredictUsesLongestSuffix(t *testing.T) {
 func TestHashAlgorithmPredictUsesLeftmostOccurrence(t *testing.T) {
 	algo := NewHashAlgorithm()
 
-	state := []byte("abc111abc222")
+	state := trainHashState(t, []byte("abc111abc222"))
 	input := []byte("xyzabc")
 
 	got, err := algo.Predict(state, input)
@@ -75,7 +75,7 @@ func TestHashAlgorithmPredictUsesLeftmostOccurrence(t *testing.T) {
 func TestHashAlgorithmPredictNoMatch(t *testing.T) {
 	algo := NewHashAlgorithm()
 
-	state := []byte("abcdefgh")
+	state := trainHashState(t, []byte("abcdefgh"))
 	input := []byte("xyz")
 
 	_, err := algo.Predict(state, input)
@@ -87,7 +87,7 @@ func TestHashAlgorithmPredictNoMatch(t *testing.T) {
 func TestHashAlgorithmPredictNoContinuation(t *testing.T) {
 	algo := NewHashAlgorithm()
 
-	state := []byte("abc")
+	state := trainHashState(t, []byte("abc"))
 	input := []byte("abc")
 
 	_, err := algo.Predict(state, input)
@@ -99,7 +99,7 @@ func TestHashAlgorithmPredictNoContinuation(t *testing.T) {
 func TestHashAlgorithmPredictShortContinuation(t *testing.T) {
 	algo := NewHashAlgorithm()
 
-	state := []byte("abc123")
+	state := trainHashState(t, []byte("abc123"))
 	input := []byte("xyzabc")
 
 	got, err := algo.Predict(state, input)
@@ -111,6 +111,15 @@ func TestHashAlgorithmPredictShortContinuation(t *testing.T) {
 	if !bytes.Equal(got, want) {
 		t.Fatalf("Predict() = %q, want %q", got, want)
 	}
+}
+
+func trainHashState(t *testing.T, data []byte) []byte {
+	t.Helper()
+	state, err := NewHashAlgorithm().Train(nil, data)
+	if err != nil {
+		t.Fatalf("Train() error = %v", err)
+	}
+	return state
 }
 
 func TestMemoryStore(t *testing.T) {
