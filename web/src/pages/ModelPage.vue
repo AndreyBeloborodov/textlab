@@ -9,6 +9,7 @@ import { logout } from "../services/auth.js";
 import {
     getModel,
     getTrainingHistory,
+    getTrainingStatus,
     startTraining as startTrainingRequest,
     startTrainingFromFile as startTrainingFromFileRequest,
     predict as predictRequest,
@@ -31,8 +32,14 @@ const historyLoading = ref(false);
 const historyError = ref("");
 const totalTrainingBytes = computed(() =>
     trainingHistory.value.reduce(
-        (total, item) => total + Number(item.input_bytes || 0),
+        (total, item) =>
+            total + (item.status === "completed" ? Number(item.input_bytes || 0) : 0),
         0,
+    ),
+);
+const trainingInProgress = computed(() =>
+    trainingHistory.value.some(
+        (item) => item.status === "pending" || item.status === "running",
     ),
 );
 
@@ -42,6 +49,9 @@ const fileInput = ref(null);
 const fileTrainingLoading = ref(false);
 const fileTrainingError = ref("");
 const fileTrainingResult = ref(null);
+const trainingBusy = computed(
+    () => historyLoading.value || trainingLoading.value || fileTrainingLoading.value || trainingInProgress.value,
+);
 
 const predictionText = ref("");
 const prediction = ref("");
@@ -52,6 +62,10 @@ const loggingOut = ref(false);
 
 let predictionTimer = null;
 let predictionRequestID = 0;
+const trainingPollTimers = new Map();
+let trainingPollingStopped = false;
+
+const trainingPollInterval = 1000;
 
 const modelID = route.params.id;
 
@@ -90,12 +104,64 @@ async function loadTrainingHistory() {
 
     try {
         trainingHistory.value = await getTrainingHistory(modelID);
+        trainingHistory.value.forEach((training) => {
+            if (training.status === "pending" || training.status === "running") {
+                monitorTrainingStatus(training.id);
+            }
+        });
     } catch (err) {
         historyError.value =
             err.message || "Не удалось загрузить историю обучения.";
     } finally {
         historyLoading.value = false;
     }
+}
+
+function updateTraining(training) {
+    const index = trainingHistory.value.findIndex(
+        (item) => item.id === training.id,
+    );
+
+    if (index === -1) {
+        trainingHistory.value.unshift(training);
+        return;
+    }
+
+    trainingHistory.value.splice(index, 1, training);
+}
+
+function monitorTrainingStatus(trainingID) {
+    if (trainingPollingStopped || trainingPollTimers.has(trainingID)) {
+        return;
+    }
+
+    trainingPollTimers.set(trainingID, null);
+
+    const poll = async () => {
+        let terminal = false;
+
+        try {
+            const training = await getTrainingStatus(trainingID);
+            if (trainingPollingStopped) {
+                return;
+            }
+
+            updateTraining(training);
+            terminal = training.status === "completed" || training.status === "failed";
+        } catch {
+            // Retry status reads after transient network failures.
+        }
+
+        if (terminal || trainingPollingStopped) {
+            trainingPollTimers.delete(trainingID);
+            return;
+        }
+
+        const timer = setTimeout(poll, trainingPollInterval);
+        trainingPollTimers.set(trainingID, timer);
+    };
+
+    void poll();
 }
 
 function formatTrainingDate(value) {
@@ -124,7 +190,7 @@ async function startTraining() {
         return;
     }
 
-    if (trainingLoading.value) {
+    if (trainingBusy.value) {
         return;
     }
 
@@ -135,9 +201,12 @@ async function startTraining() {
             modelID,
             trainingText.value,
         );
+        updateTraining(trainingResult.value);
+        monitorTrainingStatus(trainingResult.value.id);
     } catch (err) {
         trainingError.value =
             err.message || "Не удалось запустить обучение.";
+        await loadTrainingHistory();
     } finally {
         trainingLoading.value = false;
     }
@@ -194,7 +263,7 @@ async function startTrainingFromFile() {
         return;
     }
 
-    if (fileTrainingLoading.value) {
+    if (trainingBusy.value) {
         return;
     }
 
@@ -205,9 +274,12 @@ async function startTrainingFromFile() {
             modelID,
             trainingFile.value,
         );
+        updateTraining(fileTrainingResult.value);
+        monitorTrainingStatus(fileTrainingResult.value.id);
     } catch (err) {
         fileTrainingError.value =
             err.message || "Не удалось запустить обучение из файла.";
+        await loadTrainingHistory();
     } finally {
         fileTrainingLoading.value = false;
     }
@@ -273,6 +345,13 @@ onMounted(() => {
 
 onUnmounted(() => {
     clearTimeout(predictionTimer);
+    trainingPollingStopped = true;
+    for (const timer of trainingPollTimers.values()) {
+        if (timer !== null) {
+            clearTimeout(timer);
+        }
+    }
+    trainingPollTimers.clear();
 
     // Игнорируем результаты запросов после ухода со страницы.
     predictionRequestID++;
@@ -359,7 +438,7 @@ onUnmounted(() => {
                                             class="file-input"
                                             type="file"
                                             accept=".txt,text/plain"
-                                            :disabled="fileTrainingLoading"
+                                            :disabled="trainingBusy"
                                             @change="handleFileChange"
                                         />
 
@@ -375,7 +454,7 @@ onUnmounted(() => {
                                             <button
                                                 type="button"
                                                 class="secondary-button"
-                                                :disabled="fileTrainingLoading"
+                                                :disabled="trainingBusy"
                                                 @click="clearTrainingFile"
                                             >
                                                 Убрать
@@ -394,7 +473,7 @@ onUnmounted(() => {
                                     <button
                                         type="button"
                                         class="submit-button"
-                                        :disabled="!trainingFile || fileTrainingLoading"
+                                        :disabled="!trainingFile || trainingBusy"
                                         @click="startTrainingFromFile"
                                     >
                                         {{
@@ -434,7 +513,7 @@ onUnmounted(() => {
                                             placeholder="Вставь обучающий текст..."
                                             rows="8"
                                             required
-                                            :disabled="trainingLoading"
+                                            :disabled="trainingBusy"
                                         ></textarea>
 
                                         <p
@@ -448,7 +527,7 @@ onUnmounted(() => {
                                         <button
                                             type="submit"
                                             class="submit-button"
-                                            :disabled="trainingLoading"
+                                        :disabled="trainingBusy"
                                         >
                                             {{
                                                 trainingLoading
@@ -474,47 +553,6 @@ onUnmounted(() => {
                                     </div>
                                     </div>
                                 </div>
-                        </section>
-
-                        <section class="workspace-section history-workspace">
-                            <div class="section-heading">
-                                <h2>История обучения</h2>
-                                <button
-                                    type="button"
-                                    class="secondary-button"
-                                    :disabled="historyLoading"
-                                    @click="loadTrainingHistory"
-                                >
-                                    {{ historyLoading ? "Обновляем..." : "Обновить" }}
-                                </button>
-                            </div>
-
-                            <p v-if="historyError" class="error" role="alert">
-                                {{ historyError }}
-                            </p>
-                            <p v-else-if="historyLoading" class="state-message">
-                                Загружаем историю...
-                            </p>
-                            <p v-else-if="trainingHistory.length === 0" class="section-description">
-                                Успешных обучений пока нет.
-                            </p>
-                            <div v-else class="model-list">
-                                <article
-                                    v-for="item in trainingHistory"
-                                    :key="item.id"
-                                    class="model-card"
-                                >
-                                    <div class="model-info">
-                                        <h3>Обучение #{{ item.id }}</h3>
-                                        <p class="model-id">
-                                            Завершено: {{ formatTrainingDate(item.completed_at) }}
-                                        </p>
-                                        <p class="model-id">
-                                            Данные: {{ formatTrainingSize(item.input_bytes) }}
-                                        </p>
-                                    </div>
-                                </article>
-                            </div>
                         </section>
 
                         <section class="workspace-section prediction-workspace">
@@ -563,6 +601,56 @@ onUnmounted(() => {
                                 Серый текст — предположение модели, а не часть
                                 введённого текста.
                             </p>
+                        </section>
+
+                        <section class="workspace-section history-workspace">
+                            <div class="section-heading">
+                                <h2>История обучения</h2>
+                            </div>
+
+                            <p v-if="historyError" class="error" role="alert">
+                                {{ historyError }}
+                            </p>
+                            <p v-else-if="historyLoading" class="state-message">
+                                Загружаем историю...
+                            </p>
+                            <p v-else-if="trainingHistory.length === 0" class="section-description">
+                                Обучений пока нет.
+                            </p>
+                            <div v-else class="model-list">
+                                <article
+                                    v-for="item in trainingHistory"
+                                    :key="item.id"
+                                    class="model-card training-card"
+                                >
+                                    <div class="model-info">
+                                        <h3>Обучение #{{ item.id }}</h3>
+                                        <span
+                                            class="training-status"
+                                            :class="`status-${item.status}`"
+                                        >
+                                            {{
+                                                item.status === "pending"
+                                                    ? "В очереди"
+                                                    : item.status === "running"
+                                                        ? "В процессе"
+                                                        : item.status === "completed"
+                                                            ? "Завершено"
+                                                            : "Ошибка"
+                                            }}
+                                        </span>
+                                        <p v-if="item.completed_at" class="model-id">
+                                            Завершено: {{ formatTrainingDate(item.completed_at) }}
+                                        </p>
+                                        <p class="model-id">
+                                            Данные: {{ formatTrainingSize(item.input_bytes) }}
+                                        </p>
+                                        <p v-if="item.status === 'failed' && item.error" class="training-failure">
+                                            {{ item.error }}
+                                        </p>
+                                    </div>
+                                </article>
+                            </div>
                         </section>
                         </div>
                 </template>

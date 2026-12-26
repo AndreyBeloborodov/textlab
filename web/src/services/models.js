@@ -87,6 +87,10 @@ export async function getTrainingHistory(modelID) {
     throw new Error("Сервер вернул некорректную историю обучения.");
 }
 
+export async function getTrainingStatus(trainingID) {
+    return apiRequest(`/api/trainings/${trainingID}`);
+}
+
 export async function getTrainingSummaries() {
     const data = await apiRequest("/api/training-summaries");
 

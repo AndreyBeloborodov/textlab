@@ -89,9 +89,7 @@ func (s *service) GetHistory(ownerID, modelID int) ([]Training, error) {
 
 	history := make([]Training, 0, len(records))
 	for i := len(records) - 1; i >= 0; i-- {
-		if records[i].Status == StatusCompleted {
-			history = append(history, records[i])
-		}
+		history = append(history, records[i])
 	}
 	return history, nil
 }

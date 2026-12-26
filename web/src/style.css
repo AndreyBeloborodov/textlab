@@ -203,7 +203,7 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
 .model-metadata { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 17px; }
 .model-metadata .section-description { margin: 0; padding: 7px 10px; border: 1px solid rgba(184, 214, 195, .8); border-radius: 8px; background: rgba(255, 255, 255, .72); color: #486354; font-size: 12px; line-height: 1.35; }
 .model-metadata .model-total-size { color: #175f49; font-weight: 700; }
-.model-workspaces { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: start; gap: 18px; }
+.model-workspaces { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 18px; }
 .workspace-section { min-width: 0; margin-top: 0; padding: 25px; border: 1px solid var(--line); border-radius: 17px; background: white; box-shadow: 0 8px 26px rgba(34, 57, 46, .035); }
 .training-workspace { grid-column: 1 / -1; }
 .workspace-section > h2 { margin: 0 0 8px; color: var(--ink); font-family: Manrope, sans-serif; font-size: 20px; letter-spacing: -.4px; }
@@ -244,6 +244,15 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
 .history-workspace .model-card:hover { border-color: var(--line); transform: none; }
 .history-workspace .model-info h3 { font-family: "DM Sans", sans-serif; font-size: 13px; }
 .history-workspace .model-id { margin-top: 4px; font-size: 11px; }
+.training-status { display: inline-flex; align-items: center; gap: 7px; margin-top: 8px; padding: 5px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.training-status::before { width: 7px; height: 7px; border-radius: 50%; background: currentColor; content: ""; }
+.status-pending { background: #f0f3f1; color: #64736a; }
+.status-running { background: #e8f5ef; color: var(--accent-dark); }
+.status-running::before { width: 10px; height: 10px; border: 2px solid currentColor; border-right-color: transparent; background: transparent; animation: training-spin .8s linear infinite; }
+.status-completed { background: #e8f5ef; color: var(--accent-dark); }
+.status-failed { background: var(--danger-soft); color: var(--danger); }
+.training-failure { margin: 8px 0 0; color: var(--danger); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+@keyframes training-spin { to { transform: rotate(360deg); } }
 .file-training h3 { margin: 0 0 5px; color: var(--ink); font-family: Manrope, sans-serif; font-size: 15px; }
 .file-controls { margin: 14px 0; }
 .file-input { display: block; width: 100%; padding: 9px; border: 1px dashed #c9d8cd; border-radius: 10px; background: white; color: #44554b; font: inherit; font-size: 13px; }
